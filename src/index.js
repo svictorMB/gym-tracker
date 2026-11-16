@@ -156,21 +156,21 @@ function legacyUsers(env) {
 
 // Recommended sets × reps. "target" is the rep count prefilled when someone has no history yet.
 const RX = {
-  "Plank (seconds)": { sets: 3, reps: "30–60 s", target: 30 },
-  "Dead bug (reps per side)": { sets: 3, reps: "10 per side", target: 10 },
-  "Walking lunges (reps per side)": { sets: 3, reps: "10 per leg", target: 10 },
-  "Single-arm dumbbell row": { sets: 3, reps: "10–12 per arm", target: 10 },
-  "Seated leg curl": { sets: 3, reps: "12–15", target: 12 },
-  "Leg extension": { sets: 3, reps: "12–15", target: 12 },
-  "Cable face pull": { sets: 3, reps: "15", target: 15 },
-  "Cable chest fly": { sets: 3, reps: "12–15", target: 12 },
-  "Dumbbell lateral raise": { sets: 3, reps: "12–15", target: 12 },
-  "Triceps pushdown": { sets: 3, reps: "12–15", target: 12 },
-  "Cable hammer curl": { sets: 3, reps: "12", target: 12 },
+  "Plank (seconds)": { sets: 4, reps: "30–60 s", target: 30 },
+  "Dead bug (reps per side)": { sets: 4, reps: "10 per side", target: 10 },
+  "Walking lunges (reps per side)": { sets: 4, reps: "10 per leg", target: 10 },
+  "Single-arm dumbbell row": { sets: 4, reps: "10–12 per arm", target: 10 },
+  "Seated leg curl": { sets: 4, reps: "12–15", target: 12 },
+  "Leg extension": { sets: 4, reps: "12–15", target: 12 },
+  "Cable face pull": { sets: 4, reps: "15", target: 15 },
+  "Cable chest fly": { sets: 4, reps: "12–15", target: 12 },
+  "Dumbbell lateral raise": { sets: 4, reps: "12–15", target: 12 },
+  "Triceps pushdown": { sets: 4, reps: "12–15", target: 12 },
+  "Cable hammer curl": { sets: 4, reps: "12", target: 12 },
   "Standing calf raise": { sets: 4, reps: "15", target: 15 },
   "Hip thrust machine": { sets: 4, reps: "10–12", target: 10 },
 };
-const RX_DEFAULT = { sets: 3, reps: "10–12", target: 10 };
+const RX_DEFAULT = { sets: 4, reps: "10–12", target: 10 };
 for (const [base, vs] of Object.entries(VARIANTS)) for (const v of vs) if (!RX[v] && RX[base]) RX[v] = RX[base];
 
 const PALETTE = ["#1F4FD8", "#D9772B", "#1E8E55", "#8E44AD", "#C2185B", "#00838F", "#6D4C41", "#455A64"];
@@ -844,7 +844,7 @@ const HTML = `<!doctype html>
   function remember() { try { localStorage.setItem("gt_program", program); localStorage.setItem("gt_workout", workout); localStorage.setItem("gt_step", today + ":" + step); } catch {} }
   const setRows = () => [...document.querySelectorAll("#sets .set")].filter(r => r.querySelector(".sw"));
 
-  const rxFor = ex => (data.rx || {})[ex] || data.rxDefault || { sets: 3, reps: "10–12", target: 10 };
+  const rxFor = ex => (data.rx || {})[ex] || data.rxDefault || { sets: 4, reps: "10–12", target: 10 };
   function buildSetRows(n) {
     let h = '<div class="set"><span></span><label>Weight (lbs)</label><label>Reps or seconds</label></div>';
     for (let i = 1; i <= n; i++) h += '<div class="set"><span class="setn">Set ' + i + '</span><input class="sw" type="number" inputmode="decimal" min="0" step="2.5" aria-label="Set ' + i + ' weight"><input class="sr" type="number" inputmode="numeric" min="1" aria-label="Set ' + i + ' reps"></div>';
