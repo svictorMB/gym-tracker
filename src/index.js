@@ -151,7 +151,9 @@ function trainers(env) {
 }
 
 function legacyUsers(env) {
-  try { return JSON.parse(env.LEGACY_USERS || "{}"); } catch { return {}; }
+  // Emails are matched lowercased, the same way sign-in emails are.
+  try { return Object.fromEntries(Object.entries(JSON.parse(env.LEGACY_USERS || "{}")).map(([e, n]) => [String(e).trim().toLowerCase(), n])); }
+  catch { return {}; }
 }
 
 // Recommended sets × reps. "target" is the rep count prefilled when someone has no history yet.
@@ -326,25 +328,18 @@ async function api(request, env, url) {
     if (!name || name.length > 30) return json({ error: "Enter a display name (up to 30 characters)" }, 400);
     const taken = await sb(env, "profiles?username=eq." + q(username) + "&select=id");
     if (taken.length) return json({ error: "That username is taken" }, 409);
+    // One transaction creates the profile, attaches any old logs and adds the original buddies,
+    // so a failure part-way leaves nothing behind and trying again works.
+    const legacy = legacyUsers(env), legacyName = legacy[me.email] || null;
+    const crew = legacyName ? Object.keys(legacy).filter(e => e !== me.email) : [];
     let prof;
-    try { [prof] = await sb(env, "profiles", { method: "POST", body: { id: me.id, email: me.email, username, name } }); }
-    catch (e) {
+    try {
+      prof = await sb(env, "rpc/create_profile", { method: "POST", body: {
+        p_id: me.id, p_email: me.email, p_username: username, p_name: name, p_legacy_name: legacyName, p_crew: crew } });
+    } catch (e) {
       // Unique violation: someone took the username a moment ago, or this profile was just created.
       if (e.code === "23505") return json({ error: /username/.test(e.message) ? "That username is taken" : "Profile already set up" }, 409);
       throw e;
-    }
-    const legacy = legacyUsers(env), legacyName = legacy[me.email];
-    if (legacyName) {
-      await sb(env, "lifts?user_id=is.null&person=eq." + q(legacyName), { method: "PATCH", body: { user_id: me.id }, prefer: "return=minimal" });
-      await sb(env, "weights?user_id=is.null&person=eq." + q(legacyName), { method: "PATCH", body: { user_id: me.id }, prefer: "return=minimal" });
-      const crew = Object.keys(legacy).filter(e => e !== me.email);
-      const others = crew.length ? await sb(env, "profiles?email=in." + q("(" + crew.map(e => '"' + e + '"').join(",") + ")") + "&select=id") : [];
-      if (others.length) {
-        await sb(env, "friendships?on_conflict=requester_id,addressee_id", {
-          method: "POST", prefer: "return=minimal,resolution=ignore-duplicates",
-          body: others.map(o => ({ requester_id: me.id, addressee_id: o.id, status: "accepted" })),
-        });
-      }
     }
     return json({ ok: true, profile: pub(prof) });
   }
@@ -676,7 +671,7 @@ const HTML = `<!doctype html>
 
   // The phone's local calendar date (toISOString would give the UTC date).
   const localDate = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-  const today = localDate();
+  let today = localDate();
   $("ldate").value = today; $("wdate").value = today;
   try {
     savedPersonId = localStorage.getItem("gt_person") || null;
@@ -908,6 +903,20 @@ const HTML = `<!doctype html>
     }
     remember();
   }
+  // Phones keep the tab open for days. When the app comes back on a new calendar day, move the
+  // date boxes that still show the old day to today, start the workout from the top and refresh.
+  // A date someone picked on purpose is left alone.
+  function rollDate() {
+    const now = localDate(); if (now === today) return;
+    if ($("ldate").value === today) $("ldate").value = now;
+    if ($("wdate").value === today) $("wdate").value = now;
+    today = now; step = 0;
+    if (data) load().then(() => go(0)).catch(() => {});
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) rollDate(); });
+  window.addEventListener("pageshow", rollDate);
+  window.addEventListener("focus", rollDate);
+
   $("next").onclick = () => go(step + 1);
   $("prev").onclick = () => go(step - 1);
   $("ldate").onchange = () => go(step);

@@ -78,3 +78,25 @@ begin
   return n;
 end $$;
 revoke execute on function public.replace_lifts(uuid, uuid, text, date, text, text, jsonb) from public, anon, authenticated;
+
+-- First-time profile setup in a single transaction: creates the profile and, for someone listed in
+-- LEGACY_USERS, attaches their old rows (user_id NULL, matched by name) and makes them buddies with
+-- the others on that list who already have a profile. If any step fails nothing is kept, so retrying works.
+create or replace function public.create_profile(p_id uuid, p_email text, p_username text, p_name text,
+                                                 p_legacy_name text, p_crew text[])
+returns public.profiles language plpgsql as $$
+declare prof public.profiles;
+begin
+  insert into public.profiles (id, email, username, name) values (p_id, p_email, p_username, p_name)
+  returning * into prof;
+  if p_legacy_name is not null then
+    update public.lifts set user_id = p_id where user_id is null and person = p_legacy_name;
+    update public.weights set user_id = p_id where user_id is null and person = p_legacy_name;
+    insert into public.friendships (requester_id, addressee_id, status)
+      select p_id, p.id, 'accepted' from public.profiles p
+      where lower(p.email) = any (select lower(c) from unnest(coalesce(p_crew, '{}')) c) and p.id <> p_id
+      on conflict (requester_id, addressee_id) do nothing;
+  end if;
+  return prof;
+end $$;
+revoke execute on function public.create_profile(uuid, text, text, text, text, text[]) from public, anon, authenticated;
